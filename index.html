@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HostelSaviour — Smart Hostel Complaint Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
+        <span>Hostel<span class="accent">Saviour</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="index.html" class="nav-link active">Home</a>
+        <a href="student.html" class="nav-link">Student Dashboard</a>
+        <a href="warden.html" class="nav-link">Warden Dashboard</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="warden.html" class="btn btn-secondary btn-sm">Warden Portal</a>
+        <a href="student.html" class="btn btn-primary btn-sm">Report an Issue</a>
+      </div>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        &#9776;
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="hero-badge">Built for Engineering Campus Hostels</span>
+          <h1 class="hero-title">
+            Faster hostel fixes, <span class="highlight">zero register chaos.</span>
+          </h1>
+          <p class="hero-subtitle">
+            HostelSaviour replaces messy paper complaint registers and unanswered WhatsApp messages with a clean, trackable portal for engineering students and hostel wardens.
+          </p>
+          <div class="hero-buttons">
+            <a href="student.html" class="btn btn-primary">Open Student Dashboard</a>
+            <a href="warden.html" class="btn btn-secondary">Open Warden Dashboard</a>
+          </div>
+          <div class="hero-trust">
+            <span>&#10003; 30-second issue filing</span>
+            <span>&#10003; Live status tracking</span>
+            <span>&#10003; Block &amp; room-level clarity</span>
+          </div>
+        </div>
+
+        <!-- Live Preview Card (reads directly from localStorage sample data) -->
+        <aside class="hero-preview" aria-label="Live hostel tracker preview">
+          <div class="preview-header">
+            <h3>Live Campus Tracker</h3>
+            <span class="preview-live">Synced Locally</span>
+          </div>
+          <div class="preview-stats">
+            <div class="preview-stat">
+              <strong id="homePendingCount">0</strong>
+              <span>Pending</span>
+            </div>
+            <div class="preview-stat">
+              <strong id="homeProgressCount">0</strong>
+              <span>In Progress</span>
+            </div>
+            <div class="preview-stat">
+              <strong id="homeResolvedCount">0</strong>
+              <span>Resolved</span>
+            </div>
+          </div>
+          <div class="preview-list" id="homeRecentList">
+            <!-- Filled automatically by JavaScript below -->
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">How It Works</span>
+          <h2>From broken tap to fixed room in 3 clear steps</h2>
+          <p>Simple enough for any fresher to use on day one, structured enough for hostel administration.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card feature-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+            </div>
+            <h3>1. Log Complaint</h3>
+            <p>Students choose a category, add their hostel block and room number, and describe the issue in seconds.</p>
+          </article>
+
+          <article class="card feature-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <h3>2. Warden Reviews</h3>
+            <p>Wardens filter issues by block, category, or urgency in their dedicated dashboard and mark them In Progress.</p>
+          </article>
+
+          <article class="card feature-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
+            <h3>3. Issue Resolved</h3>
+            <p>Once maintenance completes the repair, the status updates to Resolved so students never have to guess.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Categories Section -->
+    <section class="section" style="padding-top: 0;">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Categories</span>
+          <h2>Every daily hostel issue covered</h2>
+          <p>Structured categories ensure complaints reach the right technician right away.</p>
+        </div>
+
+        <div class="grid-5">
+          <article class="card category-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </div>
+            <h3>Water</h3>
+            <p>Low pressure, dry taps, RO cooler leaks, or tank supply issues.</p>
+          </article>
+
+          <article class="card category-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+            </div>
+            <h3>Electricity</h3>
+            <p>Power outages, faulty switches, ceiling fans, or tube lights.</p>
+          </article>
+
+          <article class="card category-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v3m6.36-.36-2.12 2.12M21 12h-3M5.64 5.64l2.12 2.12M3 12h3" />
+                <path d="M7 16h10l-1 5H8l-1-5z" />
+              </svg>
+            </div>
+            <h3>Washroom cleanliness</h3>
+            <p>Clogged drains, hygiene upkeep, broken taps, or odor issues.</p>
+          </article>
+
+          <article class="card category-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+                <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+                <line x1="12" y1="20" x2="12.01" y2="20" />
+              </svg>
+            </div>
+            <h3>Wi-Fi</h3>
+            <p>Slow speeds, dead corridor routers, or frequent packet drops.</p>
+          </article>
+
+          <article class="card category-card">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+            </div>
+            <h3>Room maintenance</h3>
+            <p>Broken furniture, door locks, window latches, or wall seepage.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Call to Action -->
+    <section class="section" style="padding-top: 0;">
+      <div class="container">
+        <div class="cta-banner">
+          <div>
+            <h2>Ready to try HostelSaviour?</h2>
+            <p>Submit a test complaint as a student, then switch to the Warden Dashboard to resolve it in real time.</p>
+          </div>
+          <div class="cta-actions">
+            <a href="student.html" class="btn btn-white">Go to Student Dashboard</a>
+            <a href="warden.html" class="btn btn-outline-white">Go to Warden Dashboard</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>HostelSaviour</strong> — Campus Hostel Maintenance Portal (Frontend Demo)</p>
+      <p>Data stored locally in your browser via <code>localStorage</code></p>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script>
+    // Populate the homepage live preview card using our shared data helper
+    document.addEventListener("DOMContentLoaded", function () {
+      HostelSaviour.initNavbar();
+
+      const complaints = HostelSaviour.getComplaints();
+      const stats = HostelSaviour.getStats(complaints);
+
+      document.getElementById("homePendingCount").textContent = stats.pending;
+      document.getElementById("homeProgressCount").textContent = stats.inProgress;
+      document.getElementById("homeResolvedCount").textContent = stats.resolved;
+
+      const listEl = document.getElementById("homeRecentList");
+      const recentThree = complaints.slice(0, 3);
+
+      listEl.innerHTML = recentThree
+        .map(function (item) {
+          const statusClass = HostelSaviour.getStatusClass(item.status);
+          return (
+            '<div class="preview-item">' +
+              '<div>' +
+                '<div class="preview-item-title">' + HostelSaviour.escapeHTML(item.title) + "</div>" +
+                '<div class="preview-item-meta">' +
+                  HostelSaviour.escapeHTML(item.building) + " &bull; Room " + HostelSaviour.escapeHTML(item.roomNumber) +
+                "</div>" +
+              "</div>" +
+              '<span class="status-badge ' + statusClass + '">' + HostelSaviour.escapeHTML(item.status) + "</span>" +
+            "</div>"
+          );
+        })
+        .join("");
+    });
+  </script>
+</body>
+</html>

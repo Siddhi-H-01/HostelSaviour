@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Dashboard — HostelSaviour</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
+        <span>Hostel<span class="accent">Saviour</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="student.html" class="nav-link active">Student Dashboard</a>
+        <a href="warden.html" class="nav-link">Warden Dashboard</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="warden.html" class="btn btn-secondary btn-sm">Switch to Warden</a>
+      </div>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+        &#9776;
+      </button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div>
+          <h1>Student Dashboard</h1>
+          <p>Register a hostel maintenance issue and track its live repair status.</p>
+        </div>
+        <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
+          Reset Demo Data
+        </button>
+      </div>
+
+      <!-- Summary Stats -->
+      <section class="stats-grid" aria-label="Complaint summary">
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Total Complaints</div>
+            <div class="stat-value" id="statTotal">0</div>
+          </div>
+          <span class="stat-dot dot-total" aria-hidden="true"></span>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Pending</div>
+            <div class="stat-value" id="statPending">0</div>
+          </div>
+          <span class="stat-dot dot-pending" aria-hidden="true"></span>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">In Progress</div>
+            <div class="stat-value" id="statProgress">0</div>
+          </div>
+          <span class="stat-dot dot-progress" aria-hidden="true"></span>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Resolved</div>
+            <div class="stat-value" id="statResolved">0</div>
+          </div>
+          <span class="stat-dot dot-resolved" aria-hidden="true"></span>
+        </div>
+      </section>
+
+      <!-- Two-Column Workspace: Registration Form + Complaint List -->
+      <div class="dashboard-grid">
+        <!-- Complaint Registration Form -->
+        <section class="card form-card" aria-labelledby="formHeading">
+          <h2 id="formHeading">Register a Complaint</h2>
+          <p class="form-subtitle">New complaints start as <strong>Pending</strong> and appear on the Warden Dashboard immediately.</p>
+
+          <form id="complaintForm">
+            <div class="form-group">
+              <label for="title">Complaint Title</label>
+              <input
+                type="text"
+                id="title"
+                class="form-control"
+                placeholder="e.g., Ceiling fan making loud noise"
+                maxlength="100"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="category">Category</label>
+              <select id="category" class="form-control" required>
+                <option value="">Select a category</option>
+                <option value="Water">Water</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Washroom cleanliness">Washroom cleanliness</option>
+                <option value="Wi-Fi">Wi-Fi</option>
+                <option value="Room maintenance">Room maintenance</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="building">Hostel Building</label>
+                <select id="building" class="form-control" required>
+                  <option value="">Select block</option>
+                  <option value="Aryabhatta Block">Aryabhatta Block</option>
+                  <option value="Visvesvaraya Block">Visvesvaraya Block</option>
+                  <option value="Kalpana Chawla Block">Kalpana Chawla Block</option>
+                  <option value="CV Raman Block">CV Raman Block</option>
+                  <option value="Homi Bhabha Block">Homi Bhabha Block</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="roomNumber">Room Number</label>
+                <input
+                  type="text"
+                  id="roomNumber"
+                  class="form-control"
+                  placeholder="e.g., 204"
+                  maxlength="20"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="description">Description</label>
+              <textarea
+                id="description"
+                class="form-control"
+                placeholder="Describe the issue and any helpful details..."
+                maxlength="500"
+                required
+              ></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+              Submit Complaint
+            </button>
+          </form>
+        </section>
+
+        <!-- Submitted Complaints List -->
+        <section aria-labelledby="listHeading">
+          <div class="toolbar">
+            <input
+              type="search"
+              id="searchInput"
+              class="form-control search-box"
+              placeholder="Search by title, room, or ID..."
+              aria-label="Search complaints"
+            />
+            <select id="categoryFilter" class="form-control filter-select" aria-label="Filter by category">
+              <option value="All">All Categories</option>
+              <option value="Water">Water</option>
+              <option value="Electricity">Electricity</option>
+              <option value="Washroom cleanliness">Washroom cleanliness</option>
+              <option value="Wi-Fi">Wi-Fi</option>
+              <option value="Room maintenance">Room maintenance</option>
+            </select>
+            <select id="statusFilter" class="form-control filter-select" aria-label="Filter by status">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+
+          <h2 id="listHeading" style="font-size: 1.15rem; margin-bottom: 14px;">
+            Submitted Complaints (<span id="visibleCount">0</span>)
+          </h2>
+
+          <div class="complaint-list" id="complaintList">
+            <!-- Rendered dynamically by js/student.js -->
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>HostelSaviour</strong> — Student Portal</p>
+      <p>Need to resolve complaints? <a href="warden.html" style="color: var(--primary); font-weight: 600;">Open Warden Dashboard &rarr;</a></p>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/student.js"></script>
+</body>
+</html>
