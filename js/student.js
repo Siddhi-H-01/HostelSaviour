@@ -4,6 +4,7 @@
    ========================================================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
+  HostelSaviour.initTheme();
   HostelSaviour.initNavbar();
 
   // Grab DOM elements

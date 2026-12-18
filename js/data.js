@@ -8,6 +8,8 @@
   "use strict";
 
   const STORAGE_KEY = "hostelsaviour_complaints_v1";
+  const THEME_STORAGE_KEY = "hostelsaviour_theme_v1";
+  const DEFAULT_THEME = "dark";
 
   // Realistic sample complaints for an engineering college hostel
   const SAMPLE_COMPLAINTS = [
@@ -249,6 +251,66 @@
     });
   }
 
+  // Read saved theme from localStorage (defaults to Dark Mode)
+  function getTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "light" || saved === "dark") {
+        return saved;
+      }
+    } catch (error) {
+      console.error("Could not read theme from localStorage:", error);
+    }
+    return DEFAULT_THEME;
+  }
+
+  // Apply theme to <html>, save to localStorage, and sync toggle button UI
+  function applyTheme(theme) {
+    const validTheme = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", validTheme);
+
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, validTheme);
+    } catch (error) {
+      console.error("Could not save theme to localStorage:", error);
+    }
+
+    const themeBtn = document.getElementById("themeToggle");
+    if (themeBtn) {
+      const isDark = validTheme === "dark";
+      themeBtn.setAttribute(
+        "aria-label",
+        isDark ? "Switch to light mode" : "Switch to dark mode"
+      );
+      themeBtn.setAttribute("aria-pressed", String(!isDark));
+      themeBtn.setAttribute(
+        "title",
+        isDark ? "Switch to Light Mode" : "Switch to Dark Mode"
+      );
+      const labelEl = themeBtn.querySelector(".theme-label");
+      if (labelEl) {
+        labelEl.textContent = isDark ? "Light" : "Dark";
+      }
+    }
+  }
+
+  // Toggle between dark and light themes
+  function toggleTheme() {
+    const current =
+      document.documentElement.getAttribute("data-theme") || getTheme();
+    const nextTheme = current === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+  }
+
+  // Initialize theme switcher button and sync initial theme
+  function initTheme() {
+    applyTheme(getTheme());
+    const themeBtn = document.getElementById("themeToggle");
+    if (!themeBtn) return;
+
+    themeBtn.addEventListener("click", toggleTheme);
+  }
+
   // Expose functions cleanly so other JS files can use them
   window.HostelSaviour = {
     getComplaints: getComplaints,
@@ -259,6 +321,10 @@
     getStatusClass: getStatusClass,
     escapeHTML: escapeHTML,
     showToast: showToast,
-    initNavbar: initNavbar
+    initNavbar: initNavbar,
+    getTheme: getTheme,
+    applyTheme: applyTheme,
+    toggleTheme: toggleTheme,
+    initTheme: initTheme
   };
 })(window);
