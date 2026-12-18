@@ -193,6 +193,7 @@ textarea {
   font-weight: 500;
   font-size: 0.95rem;
   color: var(--text-body);
+  white-space: nowrap;
   transition: background-color 0.2s, color 0.2s;
 }
 
@@ -916,7 +917,7 @@ textarea.form-control {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 920px) {
   .nav-toggle {
     display: inline-flex;
   }
@@ -942,7 +943,9 @@ textarea.form-control {
   .nav-actions {
     display: none;
   }
+}
 
+@media (max-width: 720px) {
   .form-row {
     grid-template-columns: 1fr;
   }
