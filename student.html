@@ -17,7 +17,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -26,9 +26,10 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l7-4 7 4v14" />
+            <path d="M9 21v-6h6v6" />
           </svg>
         </span>
         <span>Hostel<span class="accent">Saviour</span></span>
@@ -65,41 +66,44 @@
 
   <main class="main-content">
     <div class="container">
-      <!-- Page Header -->
-      <div class="page-header">
+      <!-- Friendly Welcome Section -->
+      <section class="welcome-banner welcome-student" aria-label="Student welcome">
         <div>
+          <span class="welcome-eyebrow">Resident Support</span>
           <h1>Student Dashboard</h1>
-          <p>Register a hostel maintenance issue and track its live repair status.</p>
+          <p>Need something fixed in your room or floor? Log a request below and follow its progress.</p>
         </div>
-        <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
-          Reset Demo Data
-        </button>
-      </div>
+        <div class="header-actions">
+          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
+            Reset Demo Data
+          </button>
+        </div>
+      </section>
 
       <!-- Summary Stats -->
       <section class="stats-grid" aria-label="Complaint summary">
-        <div class="stat-card">
+        <div class="stat-card stat-total">
           <div>
             <div class="stat-label">Total Complaints</div>
             <div class="stat-value" id="statTotal">0</div>
           </div>
           <span class="stat-dot dot-total" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-pending">
           <div>
             <div class="stat-label">Pending</div>
             <div class="stat-value" id="statPending">0</div>
           </div>
           <span class="stat-dot dot-pending" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-progress">
           <div>
             <div class="stat-label">In Progress</div>
             <div class="stat-value" id="statProgress">0</div>
           </div>
           <span class="stat-dot dot-progress" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-resolved">
           <div>
             <div class="stat-label">Resolved</div>
             <div class="stat-value" id="statResolved">0</div>
@@ -113,7 +117,7 @@
         <!-- Complaint Registration Form -->
         <section class="card form-card" aria-labelledby="formHeading">
           <h2 id="formHeading">Register a Complaint</h2>
-          <p class="form-subtitle">New complaints start as <strong>Pending</strong> and appear on the Warden Dashboard immediately.</p>
+          <p class="form-subtitle">New requests begin as <strong>Pending</strong> and show up immediately on the Warden Dashboard.</p>
 
           <form id="complaintForm">
             <div class="form-group">
@@ -171,7 +175,7 @@
               <textarea
                 id="description"
                 class="form-control"
-                placeholder="Describe the issue and any helpful details..."
+                placeholder="Share helpful details so maintenance knows what to bring..."
                 maxlength="500"
                 required
               ></textarea>
@@ -190,7 +194,7 @@
               type="search"
               id="searchInput"
               class="form-control search-box"
-              placeholder="Search by title, room, or ID..."
+              placeholder="Search by title, block, room, or ID..."
               aria-label="Search complaints"
             />
             <select id="categoryFilter" class="form-control filter-select" aria-label="Filter by category">
@@ -209,9 +213,12 @@
             </select>
           </div>
 
-          <h2 id="listHeading" style="font-size: 1.15rem; margin-bottom: 14px;">
-            Submitted Complaints (<span id="visibleCount">0</span>)
-          </h2>
+          <div class="list-header-bar">
+            <h2 id="listHeading">
+              Submitted Complaints (<span id="visibleCount">0</span>)
+            </h2>
+            <span class="list-hint">Newest requests appear first</span>
+          </div>
 
           <div class="complaint-list" id="complaintList">
             <!-- Rendered dynamically by js/student.js -->
@@ -224,7 +231,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p><strong>HostelSaviour</strong> — Student Portal</p>
-      <p>Need to resolve complaints? <a href="warden.html" style="color: var(--primary); font-weight: 600;">Open Warden Dashboard &rarr;</a></p>
+      <p>Need to manage incoming issues? <a href="warden.html" class="footer-link">Open Warden Dashboard &rarr;</a></p>
     </div>
   </footer>
 

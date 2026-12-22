@@ -17,7 +17,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -26,9 +26,10 @@
     <div class="container nav-inner">
       <a href="index.html" class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l7-4 7 4v14" />
+            <path d="M9 21v-6h6v6" />
           </svg>
         </span>
         <span>Hostel<span class="accent">Saviour</span></span>
@@ -65,41 +66,44 @@
 
   <main class="main-content">
     <div class="container">
-      <!-- Page Header -->
-      <div class="page-header">
+      <!-- Warden Header -->
+      <section class="welcome-banner welcome-warden" aria-label="Warden overview header">
         <div>
+          <span class="welcome-eyebrow">Hostel Operations</span>
           <h1>Warden Dashboard</h1>
-          <p>Review incoming hostel complaints, filter by block or category, and update repair status.</p>
+          <p>Review incoming resident requests, filter by hostel block or category, and update repair status.</p>
         </div>
-        <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
-          Reset Demo Data
-        </button>
-      </div>
+        <div class="header-actions">
+          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
+            Reset Demo Data
+          </button>
+        </div>
+      </section>
 
       <!-- Summary Stats -->
       <section class="stats-grid" aria-label="Warden overview metrics">
-        <div class="stat-card">
+        <div class="stat-card stat-total">
           <div>
             <div class="stat-label">Total Complaints</div>
             <div class="stat-value" id="statTotal">0</div>
           </div>
           <span class="stat-dot dot-total" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-pending">
           <div>
             <div class="stat-label">Pending</div>
             <div class="stat-value" id="statPending">0</div>
           </div>
           <span class="stat-dot dot-pending" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-progress">
           <div>
             <div class="stat-label">In Progress</div>
             <div class="stat-value" id="statProgress">0</div>
           </div>
           <span class="stat-dot dot-progress" aria-hidden="true"></span>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-resolved">
           <div>
             <div class="stat-label">Resolved</div>
             <div class="stat-value" id="statResolved">0</div>
@@ -114,7 +118,7 @@
           type="search"
           id="searchInput"
           class="form-control search-box"
-          placeholder="Search by ID, title, room, or description..."
+          placeholder="Search ID, title, room, or details..."
           aria-label="Search complaints"
         />
 
@@ -150,9 +154,12 @@
 
       <!-- Complaints Management List -->
       <section aria-labelledby="wardenListHeading">
-        <h2 id="wardenListHeading" style="font-size: 1.15rem; margin-bottom: 14px;">
-          All Hostel Complaints (<span id="visibleCount">0</span>)
-        </h2>
+        <div class="list-header-bar">
+          <h2 id="wardenListHeading">
+            All Hostel Complaints (<span id="visibleCount">0</span>)
+          </h2>
+          <span class="list-hint">Use Update Status on any ticket to sync changes</span>
+        </div>
 
         <div class="complaint-list" id="wardenComplaintList">
           <!-- Rendered dynamically by js/warden.js -->
@@ -164,7 +171,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p><strong>HostelSaviour</strong> — Warden Management Portal</p>
-      <p>Want to test filing an issue? <a href="student.html" style="color: var(--primary); font-weight: 600;">Open Student Dashboard &rarr;</a></p>
+      <p>Want to test filing an issue? <a href="student.html" class="footer-link">Open Student Dashboard &rarr;</a></p>
     </div>
   </footer>
 
