@@ -3,7 +3,9 @@
    Handles filtering, overview counts, and updating complaint statuses.
    ========================================================================== */
 
-document.addEventListener("DOMContentLoaded", function () {
+import { HostelSaviour } from "./data.js";
+
+function initWardenDashboard() {
   HostelSaviour.initTheme();
   HostelSaviour.initNavbar();
 
@@ -18,6 +20,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const listEl = document.getElementById("wardenComplaintList");
   const visibleCountEl = document.getElementById("visibleCount");
 
+  let cachedComplaints = [];
+
   // Update the 4 summary stat cards
   function renderStats(complaints) {
     const stats = HostelSaviour.getStats(complaints);
@@ -28,8 +32,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // Render filtered complaints with status management dropdowns
-  function renderWardenList() {
-    const allComplaints = HostelSaviour.getComplaints();
+  function renderWardenList(complaints) {
+    if (Array.isArray(complaints)) {
+      cachedComplaints = complaints;
+    }
+    const allComplaints = cachedComplaints;
     renderStats(allComplaints);
 
     const searchTerm = searchInput.value.trim().toLowerCase();
@@ -110,20 +117,33 @@ document.addEventListener("DOMContentLoaded", function () {
       .join("");
   }
 
+  async function loadComplaints() {
+    const complaints = await HostelSaviour.getComplaints();
+    renderWardenList(complaints);
+  }
+
   // Listen for status dropdown changes (event delegation)
-  listEl.addEventListener("change", function (event) {
+  listEl.addEventListener("change", async function (event) {
     const select = event.target;
     if (!select.matches(".status-select")) return;
 
     const complaintId = select.getAttribute("data-complaint-id");
     const newStatus = select.value;
 
-    const updated = HostelSaviour.updateComplaintStatus(complaintId, newStatus);
-    if (updated) {
-      renderWardenList();
-      HostelSaviour.showToast(
-        "Complaint " + complaintId + " marked as " + newStatus + "."
+    select.disabled = true;
+    try {
+      const updated = await HostelSaviour.updateComplaintStatus(
+        complaintId,
+        newStatus
       );
+      if (updated) {
+        await loadComplaints();
+        HostelSaviour.showToast(
+          "Complaint " + complaintId + " marked as " + newStatus + "."
+        );
+      }
+    } finally {
+      select.disabled = false;
     }
   });
 
@@ -137,19 +157,37 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // Filter event listeners
-  searchInput.addEventListener("input", renderWardenList);
-  statusFilter.addEventListener("change", renderWardenList);
-  categoryFilter.addEventListener("change", renderWardenList);
-  buildingFilter.addEventListener("change", renderWardenList);
+  searchInput.addEventListener("input", function () {
+    renderWardenList();
+  });
+  statusFilter.addEventListener("change", function () {
+    renderWardenList();
+  });
+  categoryFilter.addEventListener("change", function () {
+    renderWardenList();
+  });
+  buildingFilter.addEventListener("change", function () {
+    renderWardenList();
+  });
   clearFiltersBtn.addEventListener("click", clearAllFilters);
 
   // Reset demo data button
-  resetDemoBtn.addEventListener("click", function () {
-    HostelSaviour.resetDemoData();
+  resetDemoBtn.addEventListener("click", async function () {
+    const freshData = await HostelSaviour.resetDemoData();
     clearAllFilters();
+    renderWardenList(freshData);
     HostelSaviour.showToast("Demo data has been reset.");
   });
 
-  // Initial page render
-  renderWardenList();
-});
+  // Initial load and real-time Firestore subscription
+  loadComplaints();
+  HostelSaviour.subscribeComplaints(function (complaints) {
+    renderWardenList(complaints);
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initWardenDashboard);
+} else {
+  initWardenDashboard();
+}

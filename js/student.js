@@ -3,7 +3,9 @@
    Handles complaint submission, filtering, stats, and rendering the list.
    ========================================================================== */
 
-document.addEventListener("DOMContentLoaded", function () {
+import { HostelSaviour } from "./data.js";
+
+function initStudentDashboard() {
   HostelSaviour.initTheme();
   HostelSaviour.initNavbar();
 
@@ -22,6 +24,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const visibleCountEl = document.getElementById("visibleCount");
   const resetDemoBtn = document.getElementById("resetDemoBtn");
 
+  let cachedComplaints = [];
+
   // Update the 4 summary stat cards at the top
   function renderStats(complaints) {
     const stats = HostelSaviour.getStats(complaints);
@@ -32,8 +36,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // Filter and display the complaint cards
-  function renderComplaints() {
-    const allComplaints = HostelSaviour.getComplaints();
+  function renderComplaints(complaints) {
+    if (Array.isArray(complaints)) {
+      cachedComplaints = complaints;
+    }
+    const allComplaints = cachedComplaints;
     renderStats(allComplaints);
 
     const searchTerm = searchInput.value.trim().toLowerCase();
@@ -96,8 +103,13 @@ document.addEventListener("DOMContentLoaded", function () {
       .join("");
   }
 
+  async function loadComplaints() {
+    const complaints = await HostelSaviour.getComplaints();
+    renderComplaints(complaints);
+  }
+
   // Handle new complaint submission
-  complaintForm.addEventListener("submit", function (event) {
+  complaintForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const title = titleInput.value.trim();
@@ -111,39 +123,61 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    const created = HostelSaviour.addComplaint({
-      title: title,
-      category: category,
-      building: building,
-      roomNumber: roomNumber,
-      description: description
-    });
+    const submitBtn = complaintForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
 
-    complaintForm.reset();
-    // Reset filters so the student immediately sees their newly submitted complaint
-    searchInput.value = "";
-    categoryFilter.value = "All";
-    statusFilter.value = "All";
+    try {
+      const created = await HostelSaviour.addComplaint({
+        title: title,
+        category: category,
+        building: building,
+        roomNumber: roomNumber,
+        description: description
+      });
 
-    renderComplaints();
-    HostelSaviour.showToast("Complaint " + created.id + " submitted!");
+      complaintForm.reset();
+      // Reset filters so the student immediately sees their newly submitted complaint
+      searchInput.value = "";
+      categoryFilter.value = "All";
+      statusFilter.value = "All";
+
+      await loadComplaints();
+      HostelSaviour.showToast("Complaint " + created.id + " submitted!");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 
   // Re-render whenever search or filters change
-  searchInput.addEventListener("input", renderComplaints);
-  categoryFilter.addEventListener("change", renderComplaints);
-  statusFilter.addEventListener("change", renderComplaints);
+  searchInput.addEventListener("input", function () {
+    renderComplaints();
+  });
+  categoryFilter.addEventListener("change", function () {
+    renderComplaints();
+  });
+  statusFilter.addEventListener("change", function () {
+    renderComplaints();
+  });
 
   // Reset demo data button
-  resetDemoBtn.addEventListener("click", function () {
-    HostelSaviour.resetDemoData();
+  resetDemoBtn.addEventListener("click", async function () {
+    const freshData = await HostelSaviour.resetDemoData();
     searchInput.value = "";
     categoryFilter.value = "All";
     statusFilter.value = "All";
-    renderComplaints();
+    renderComplaints(freshData);
     HostelSaviour.showToast("Demo data has been reset.");
   });
 
-  // Initial page render
-  renderComplaints();
-});
+  // Initial load and real-time Firestore subscription
+  loadComplaints();
+  HostelSaviour.subscribeComplaints(function (complaints) {
+    renderComplaints(complaints);
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initStudentDashboard);
+} else {
+  initStudentDashboard();
+}

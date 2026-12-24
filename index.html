@@ -121,7 +121,7 @@
               </svg>
               <h3>Live Campus Tracker</h3>
             </div>
-            <span class="preview-live">Synced Locally</span>
+            <span class="preview-live">Live Firebase Sync</span>
           </div>
           <div class="preview-stats">
             <div class="preview-stat stat-pending-tile">
@@ -314,18 +314,14 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p><strong>HostelSaviour</strong> — Campus Hostel Maintenance Portal</p>
-      <p>Frontend demo synced locally via <code>localStorage</code></p>
+      <p>Synced with Firebase Firestore &amp; <code>localStorage</code> fallback</p>
     </div>
   </footer>
 
-  <script src="js/data.js"></script>
-  <script>
-    // Populate the homepage live preview card using our shared data helper
-    document.addEventListener("DOMContentLoaded", function () {
-      HostelSaviour.initTheme();
-      HostelSaviour.initNavbar();
+  <script type="module">
+    import { HostelSaviour } from "./js/data.js";
 
-      const complaints = HostelSaviour.getComplaints();
+    function renderHomePreview(complaints) {
       const stats = HostelSaviour.getStats(complaints);
 
       document.getElementById("homePendingCount").textContent = stats.pending;
@@ -351,7 +347,25 @@
           );
         })
         .join("");
-    });
+    }
+
+    async function initHomePage() {
+      HostelSaviour.initTheme();
+      HostelSaviour.initNavbar();
+
+      const complaints = await HostelSaviour.getComplaints();
+      renderHomePreview(complaints);
+
+      HostelSaviour.subscribeComplaints(function (liveComplaints) {
+        renderHomePreview(liveComplaints);
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initHomePage);
+    } else {
+      initHomePage();
+    }
   </script>
 </body>
 </html>
