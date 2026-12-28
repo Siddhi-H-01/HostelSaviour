@@ -1,15 +1,44 @@
 /* ==========================================================================
    HostelSaviour - Student Dashboard Script
-   Handles complaint submission, filtering, stats, and rendering the list.
+   Handles Firebase Authentication, role checks, async Firestore complaint
+   submission, real-time updates, filtering, stats, and loading/error states.
    ========================================================================== */
 
 import { HostelSaviour } from "./data.js";
+import {
+  getAuthErrorMessage,
+  loginUser,
+  logoutUser,
+  registerStudent,
+  subscribeAuthState
+} from "./auth.js";
 
 function initStudentDashboard() {
   HostelSaviour.initTheme();
   HostelSaviour.initNavbar();
 
-  // Grab DOM elements
+  // Auth DOM elements
+  const authGate = document.getElementById("studentAuthGate");
+  const authLoadingState = document.getElementById("authLoadingState");
+  const authCard = document.getElementById("studentAuthCard");
+  const authRoleBlocked = document.getElementById("authRoleBlocked");
+  const authForm = document.getElementById("studentAuthForm");
+  const authTitle = document.getElementById("studentAuthTitle");
+  const authEmail = document.getElementById("authEmail");
+  const authPassword = document.getElementById("authPassword");
+  const authSubmitBtn = document.getElementById("authSubmitBtn");
+  const authErrorBox = document.getElementById("authErrorBox");
+  const tabSignIn = document.getElementById("tabSignIn");
+  const tabSignUp = document.getElementById("tabSignUp");
+
+  const userSessionBar = document.getElementById("userSessionBar");
+  const userEmailLabel = document.getElementById("userEmailLabel");
+  const userRoleBadge = document.getElementById("userRoleBadge");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const blockedLogoutBtn = document.getElementById("blockedLogoutBtn");
+  const studentWorkspace = document.getElementById("studentWorkspace");
+
+  // Dashboard DOM elements
   const complaintForm = document.getElementById("complaintForm");
   const titleInput = document.getElementById("title");
   const categoryInput = document.getElementById("category");
@@ -24,7 +53,117 @@ function initStudentDashboard() {
   const visibleCountEl = document.getElementById("visibleCount");
   const resetDemoBtn = document.getElementById("resetDemoBtn");
 
+  let authMode = "signin";
   let cachedComplaints = [];
+  let isLoading = true;
+  let loadError = null;
+  let unsubscribeComplaints = null;
+
+  function showAuthError(message) {
+    authErrorBox.textContent = message;
+    authErrorBox.hidden = false;
+  }
+
+  function clearAuthError() {
+    authErrorBox.textContent = "";
+    authErrorBox.hidden = true;
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode === "signup" ? "signup" : "signin";
+    clearAuthError();
+    const isSignUp = authMode === "signup";
+    tabSignIn.classList.toggle("active", !isSignUp);
+    tabSignUp.classList.toggle("active", isSignUp);
+    tabSignIn.setAttribute("aria-selected", String(!isSignUp));
+    tabSignUp.setAttribute("aria-selected", String(isSignUp));
+    authTitle.textContent = isSignUp ? "Create Student Account" : "Student Sign In";
+    authSubmitBtn.textContent = isSignUp ? "Create Student Account" : "Sign In";
+    authPassword.setAttribute(
+      "autocomplete",
+      isSignUp ? "new-password" : "current-password"
+    );
+  }
+
+  tabSignIn.addEventListener("click", function () {
+    setAuthMode("signin");
+  });
+
+  tabSignUp.addEventListener("click", function () {
+    setAuthMode("signup");
+  });
+
+  authForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    clearAuthError();
+
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    if (!email || !password) {
+      showAuthError("Please enter both email and password.");
+      return;
+    }
+
+    authSubmitBtn.disabled = true;
+    authSubmitBtn.textContent =
+      authMode === "signup" ? "Creating account..." : "Signing in...";
+
+    try {
+      if (authMode === "signup") {
+        await registerStudent(email, password);
+        HostelSaviour.showToast("Student account created! Welcome.");
+      } else {
+        await loginUser(email, password);
+        HostelSaviour.showToast("Signed in successfully.");
+      }
+      authForm.reset();
+    } catch (error) {
+      console.error("Student auth error:", error);
+      showAuthError(getAuthErrorMessage(error));
+    } finally {
+      authSubmitBtn.disabled = false;
+      authSubmitBtn.textContent =
+        authMode === "signup" ? "Create Student Account" : "Sign In";
+    }
+  });
+
+  async function handleLogout() {
+    try {
+      await logoutUser();
+      HostelSaviour.showToast("Signed out.");
+    } catch (error) {
+      console.error("Sign out error:", error);
+      HostelSaviour.showToast("Could not sign out. Please try again.");
+    }
+  }
+
+  logoutBtn.addEventListener("click", handleLogout);
+  blockedLogoutBtn.addEventListener("click", handleLogout);
+
+  function renderLoadingState() {
+    visibleCountEl.textContent = "0";
+    complaintListEl.innerHTML =
+      '<div class="loading-state" role="status" aria-live="polite">' +
+        '<div class="spinner" aria-hidden="true"></div>' +
+        "<h3>Loading complaints...</h3>" +
+        "<p>Connecting to Firebase Firestore for live updates.</p>" +
+      "</div>";
+  }
+
+  function renderErrorState(message) {
+    visibleCountEl.textContent = "0";
+    complaintListEl.innerHTML =
+      '<div class="error-state" role="alert">' +
+        "<h3>Unable to load complaints</h3>" +
+        "<p>" + HostelSaviour.escapeHTML(message) + "</p>" +
+        '<button type="button" id="retryStudentLoadBtn" class="btn btn-secondary btn-sm" style="margin-top: 14px;">Retry</button>' +
+      "</div>";
+
+    const retryBtn = document.getElementById("retryStudentLoadBtn");
+    if (retryBtn) {
+      retryBtn.addEventListener("click", startRealtimeListener);
+    }
+  }
 
   // Update the 4 summary stat cards at the top
   function renderStats(complaints) {
@@ -39,7 +178,20 @@ function initStudentDashboard() {
   function renderComplaints(complaints) {
     if (Array.isArray(complaints)) {
       cachedComplaints = complaints;
+      isLoading = false;
+      loadError = null;
     }
+
+    if (isLoading) {
+      renderLoadingState();
+      return;
+    }
+
+    if (loadError) {
+      renderErrorState(loadError);
+      return;
+    }
+
     const allComplaints = cachedComplaints;
     renderStats(allComplaints);
 
@@ -48,17 +200,18 @@ function initStudentDashboard() {
     const selectedStatus = statusFilter.value;
 
     const filtered = allComplaints.filter(function (item) {
+      const code = String(item.complaintCode || item.id || "").toLowerCase();
       const matchesCategory =
         selectedCategory === "All" || item.category === selectedCategory;
       const matchesStatus =
         selectedStatus === "All" || item.status === selectedStatus;
       const matchesSearch =
         !searchTerm ||
-        item.title.toLowerCase().indexOf(searchTerm) !== -1 ||
-        item.description.toLowerCase().indexOf(searchTerm) !== -1 ||
-        item.building.toLowerCase().indexOf(searchTerm) !== -1 ||
-        item.roomNumber.toLowerCase().indexOf(searchTerm) !== -1 ||
-        item.id.toLowerCase().indexOf(searchTerm) !== -1;
+        String(item.title || "").toLowerCase().indexOf(searchTerm) !== -1 ||
+        String(item.description || "").toLowerCase().indexOf(searchTerm) !== -1 ||
+        String(item.building || "").toLowerCase().indexOf(searchTerm) !== -1 ||
+        String(item.roomNumber || "").toLowerCase().indexOf(searchTerm) !== -1 ||
+        code.indexOf(searchTerm) !== -1;
 
       return matchesCategory && matchesStatus && matchesSearch;
     });
@@ -77,12 +230,15 @@ function initStudentDashboard() {
     complaintListEl.innerHTML = filtered
       .map(function (item) {
         const statusClass = HostelSaviour.getStatusClass(item.status);
+        const displayCode = item.complaintCode || item.id;
+        const formattedTime = HostelSaviour.formatTimestamp(item.createdAt);
+
         return (
           '<article class="complaint-card">' +
             '<div class="complaint-top">' +
               "<div>" +
                 '<div class="complaint-meta-top">' +
-                  '<span class="complaint-id">' + HostelSaviour.escapeHTML(item.id) + "</span>" +
+                  '<span class="complaint-id">' + HostelSaviour.escapeHTML(displayCode) + "</span>" +
                   '<span class="category-pill">' + HostelSaviour.escapeHTML(item.category) + "</span>" +
                 "</div>" +
                 '<h3 class="complaint-title">' + HostelSaviour.escapeHTML(item.title) + "</h3>" +
@@ -95,7 +251,7 @@ function initStudentDashboard() {
                 "<span><strong>Building:</strong> " + HostelSaviour.escapeHTML(item.building) + "</span>" +
                 "<span><strong>Room:</strong> " + HostelSaviour.escapeHTML(item.roomNumber) + "</span>" +
               "</div>" +
-              "<span>" + HostelSaviour.escapeHTML(item.createdAt) + "</span>" +
+              "<span>" + HostelSaviour.escapeHTML(formattedTime) + "</span>" +
             "</div>" +
           "</article>"
         );
@@ -103,9 +259,33 @@ function initStudentDashboard() {
       .join("");
   }
 
-  async function loadComplaints() {
-    const complaints = await HostelSaviour.getComplaints();
-    renderComplaints(complaints);
+  function stopRealtimeListener() {
+    if (typeof unsubscribeComplaints === "function") {
+      unsubscribeComplaints();
+      unsubscribeComplaints = null;
+    }
+  }
+
+  function startRealtimeListener() {
+    stopRealtimeListener();
+
+    isLoading = true;
+    loadError = null;
+    renderLoadingState();
+
+    unsubscribeComplaints = HostelSaviour.subscribeComplaints(
+      function (complaints) {
+        renderComplaints(complaints);
+      },
+      function (error) {
+        console.error("Firestore subscription failed:", error);
+        isLoading = false;
+        loadError =
+          "Could not connect to Firestore. Please check your internet connection or Firestore security rules.";
+        renderErrorState(loadError);
+        HostelSaviour.showToast("Failed to sync complaints from Firestore.");
+      }
+    );
   }
 
   // Handle new complaint submission
@@ -124,7 +304,11 @@ function initStudentDashboard() {
     }
 
     const submitBtn = complaintForm.querySelector('button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = true;
+    const originalBtnText = submitBtn ? submitBtn.textContent : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+    }
 
     try {
       const created = await HostelSaviour.addComplaint({
@@ -136,15 +320,19 @@ function initStudentDashboard() {
       });
 
       complaintForm.reset();
-      // Reset filters so the student immediately sees their newly submitted complaint
       searchInput.value = "";
       categoryFilter.value = "All";
       statusFilter.value = "All";
 
-      await loadComplaints();
-      HostelSaviour.showToast("Complaint " + created.id + " submitted!");
+      HostelSaviour.showToast("Complaint " + created.complaintCode + " submitted!");
+    } catch (error) {
+      console.error("Failed to submit complaint:", error);
+      HostelSaviour.showToast(getAuthErrorMessage(error));
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
     }
   });
 
@@ -159,20 +347,58 @@ function initStudentDashboard() {
     renderComplaints();
   });
 
-  // Reset demo data button
+  // Reset demo data button (only visible to wardens)
   resetDemoBtn.addEventListener("click", async function () {
-    const freshData = await HostelSaviour.resetDemoData();
-    searchInput.value = "";
-    categoryFilter.value = "All";
-    statusFilter.value = "All";
-    renderComplaints(freshData);
-    HostelSaviour.showToast("Demo data has been reset.");
+    resetDemoBtn.disabled = true;
+    try {
+      await HostelSaviour.resetDemoData();
+      searchInput.value = "";
+      categoryFilter.value = "All";
+      statusFilter.value = "All";
+      HostelSaviour.showToast("Demo data has been reset in Firestore.");
+    } catch (error) {
+      console.error("Failed to reset demo data:", error);
+      HostelSaviour.showToast("Only wardens can reset demo data.");
+    } finally {
+      resetDemoBtn.disabled = false;
+    }
   });
 
-  // Initial load and real-time Firestore subscription
-  loadComplaints();
-  HostelSaviour.subscribeComplaints(function (complaints) {
-    renderComplaints(complaints);
+  // Watch Firebase Authentication state
+  subscribeAuthState(function (authState) {
+    authLoadingState.hidden = true;
+
+    if (!authState.user) {
+      stopRealtimeListener();
+      cachedComplaints = [];
+      studentWorkspace.hidden = true;
+      userSessionBar.hidden = true;
+      resetDemoBtn.hidden = true;
+      authRoleBlocked.hidden = true;
+      authGate.hidden = false;
+      authCard.hidden = false;
+      return;
+    }
+
+    userEmailLabel.textContent = authState.user.email || "";
+    userSessionBar.hidden = false;
+
+    if (authState.role === "student" || authState.role === "warden") {
+      userRoleBadge.textContent = authState.role === "warden" ? "Warden" : "Student";
+      resetDemoBtn.hidden = authState.role !== "warden";
+      authGate.hidden = true;
+      authCard.hidden = true;
+      authRoleBlocked.hidden = true;
+      studentWorkspace.hidden = false;
+      startRealtimeListener();
+    } else {
+      stopRealtimeListener();
+      studentWorkspace.hidden = true;
+      resetDemoBtn.hidden = true;
+      authGate.hidden = false;
+      authCard.hidden = true;
+      authRoleBlocked.hidden = false;
+    }
   });
 }
 

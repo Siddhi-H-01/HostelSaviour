@@ -1,31 +1,32 @@
 /* ==========================================================================
-   HostelSaviour - Data Layer & Shared Helper Functions
-   Uses Cloud Firestore (via ./firebase-config.js) so Student, Warden, and
-   Home views stay in sync, with localStorage as an offline fallback.
+   HostelSaviour - Firestore Data Layer & Shared Helper Functions
+   Stores and syncs complaints in Cloud Firestore ("complaints" collection)
+   using ./firebase-config.js, and keeps theme preference in localStorage.
    ========================================================================== */
 
-import { db } from "./firebase-config.js";
+import { auth, db } from "./firebase-config.js";
 import {
+  addDoc,
   collection,
   doc,
   getDocs,
   onSnapshot,
   orderBy,
   query,
-  setDoc,
+  serverTimestamp,
+  Timestamp,
   updateDoc,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-const STORAGE_KEY = "hostelsaviour_complaints_v1";
 const THEME_STORAGE_KEY = "hostelsaviour_theme_v1";
 const DEFAULT_THEME = "dark";
 const COMPLAINTS_COLLECTION = "complaints";
 
-// Realistic sample complaints for an engineering college hostel
+// Realistic sample complaints for an engineering college hostel (used for Demo Reset / initial seed)
 const SAMPLE_COMPLAINTS = [
   {
-    id: "HS-1006",
+    complaintCode: "HS-1006",
     title: "No water supply on 3rd floor since morning",
     category: "Water",
     building: "Aryabhatta Block",
@@ -33,11 +34,10 @@ const SAMPLE_COMPLAINTS = [
     description:
       "All taps in the 3rd-floor wing have had zero water pressure since 6:30 AM. Drinking water cooler is also dry.",
     status: "Pending",
-    createdAt: "14 Dec 2026, 08:15 AM",
     createdAtMs: 1797216300000
   },
   {
-    id: "HS-1005",
+    complaintCode: "HS-1005",
     title: "Frequent Wi-Fi disconnections during lab submissions",
     category: "Wi-Fi",
     building: "Kalpana Chawla Block",
@@ -45,11 +45,10 @@ const SAMPLE_COMPLAINTS = [
     description:
       "The corridor router (KC-2F-03) drops packets every 5 minutes, making it hard to attend online Viva and push GitHub assignments.",
     status: "In Progress",
-    createdAt: "13 Dec 2026, 09:40 PM",
     createdAtMs: 1797178200000
   },
   {
-    id: "HS-1004",
+    complaintCode: "HS-1004",
     title: "Tube light flickering and switchboard sparking",
     category: "Electricity",
     building: "Visvesvaraya Block",
@@ -57,11 +56,10 @@ const SAMPLE_COMPLAINTS = [
     description:
       "The main study desk switchboard makes a mild sparking sound when turning on the fan. Please send an electrician urgently.",
     status: "Pending",
-    createdAt: "13 Dec 2026, 05:20 PM",
     createdAtMs: 1797162600000
   },
   {
-    id: "HS-1003",
+    complaintCode: "HS-1003",
     title: "2nd floor east washroom drain is clogged",
     category: "Washroom cleanliness",
     building: "CV Raman Block",
@@ -69,11 +67,10 @@ const SAMPLE_COMPLAINTS = [
     description:
       "Water is stagnating near the washbasins in the 2nd floor east washroom and needs thorough cleaning and drain unclogging.",
     status: "In Progress",
-    createdAt: "12 Dec 2026, 02:10 PM",
     createdAtMs: 1797064800000
   },
   {
-    id: "HS-1002",
+    complaintCode: "HS-1002",
     title: "Broken window latch and loose door hinge",
     category: "Room maintenance",
     building: "Aryabhatta Block",
@@ -81,11 +78,10 @@ const SAMPLE_COMPLAINTS = [
     description:
       "The balcony window latch does not lock properly and the main room door hinge has come loose.",
     status: "Resolved",
-    createdAt: "11 Dec 2026, 11:05 AM",
     createdAtMs: 1796967300000
   },
   {
-    id: "HS-1001",
+    complaintCode: "HS-1001",
     title: "RO water purifier leaking near staircase",
     category: "Water",
     building: "Homi Bhabha Block",
@@ -93,115 +89,87 @@ const SAMPLE_COMPLAINTS = [
     description:
       "Continuous dripping from the outlet pipe of the 4th-floor RO dispenser is making the corridor floor slippery.",
     status: "Resolved",
-    createdAt: "10 Dec 2026, 04:30 PM",
     createdAtMs: 1796900400000
   }
 ];
-
-function cloneSampleData() {
-  return SAMPLE_COMPLAINTS.map(function (item) {
-    return Object.assign({}, item);
-  });
-}
-
-function getLocalComplaints() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) {
-      const initial = cloneSampleData();
-      saveLocalComplaints(initial);
-      return initial;
-    }
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed)) {
-      const initial = cloneSampleData();
-      saveLocalComplaints(initial);
-      return initial;
-    }
-    return parsed;
-  } catch (error) {
-    console.error("Could not read localStorage:", error);
-    return cloneSampleData();
-  }
-}
-
-function saveLocalComplaints(complaints) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
-  } catch (error) {
-    console.error("Could not save to localStorage:", error);
-  }
-}
 
 function mapSnapshotDocs(snapshot) {
   const list = [];
   snapshot.forEach(function (docSnap) {
     const data = docSnap.data();
     list.push(
-      Object.assign({ id: docSnap.id }, data)
+      Object.assign({}, data, {
+        id: docSnap.id,
+        complaintCode: data.complaintCode || docSnap.id
+      })
     );
   });
   return list;
 }
 
-// Seed sample complaints into Firestore if the collection is empty
+// Seed sample complaints into Firestore when the collection is empty or reset
 async function seedFirestoreSampleData() {
   const batch = writeBatch(db);
   SAMPLE_COMPLAINTS.forEach(function (item) {
-    const ref = doc(db, COMPLAINTS_COLLECTION, item.id);
-    batch.set(ref, item);
+    const ref = doc(collection(db, COMPLAINTS_COLLECTION));
+    const ts = Timestamp.fromMillis(item.createdAtMs);
+    batch.set(ref, {
+      title: item.title,
+      category: item.category,
+      building: item.building,
+      roomNumber: item.roomNumber,
+      description: item.description,
+      status: item.status,
+      complaintCode: item.complaintCode,
+      createdAt: ts,
+      updatedAt: ts
+    });
   });
   await batch.commit();
 }
 
-// Read complaints from Firestore (seeding sample data if empty), with localStorage fallback
+// Fetch all complaints from Firestore ordered by newest first
 async function getComplaints() {
-  try {
-    const q = query(
-      collection(db, COMPLAINTS_COLLECTION),
-      orderBy("createdAtMs", "desc")
-    );
-    const snapshot = await getDocs(q);
+  const q = query(
+    collection(db, COMPLAINTS_COLLECTION),
+    orderBy("createdAt", "desc")
+  );
+  const snapshot = await getDocs(q);
 
-    if (snapshot.empty) {
-      await seedFirestoreSampleData();
-      const seeded = cloneSampleData();
-      saveLocalComplaints(seeded);
-      return seeded;
-    }
-
-    const complaints = mapSnapshotDocs(snapshot);
-    saveLocalComplaints(complaints);
-    return complaints;
-  } catch (error) {
-    console.warn("Firestore read failed, falling back to localStorage:", error);
-    return getLocalComplaints();
+  if (snapshot.empty) {
+    await seedFirestoreSampleData();
+    const seededSnapshot = await getDocs(q);
+    return mapSnapshotDocs(seededSnapshot);
   }
+
+  return mapSnapshotDocs(snapshot);
 }
 
-// Subscribe to real-time complaint updates from Firestore
+// Subscribe to real-time complaint updates from Firestore via onSnapshot
 function subscribeComplaints(onUpdate, onError) {
   const q = query(
     collection(db, COMPLAINTS_COLLECTION),
-    orderBy("createdAtMs", "desc")
+    orderBy("createdAt", "desc")
   );
+
+  let seeding = false;
 
   return onSnapshot(
     q,
     function (snapshot) {
-      if (snapshot.empty) {
-        // Seed sample data on first run if collection is empty
+      if (snapshot.empty && !seeding) {
+        seeding = true;
         seedFirestoreSampleData().catch(function (err) {
-          console.warn("Could not seed Firestore sample data:", err);
+          seeding = false;
+          if (typeof onError === "function") {
+            onError(err);
+          }
         });
         return;
       }
-      const complaints = mapSnapshotDocs(snapshot);
-      saveLocalComplaints(complaints);
-      onUpdate(complaints);
+      onUpdate(mapSnapshotDocs(snapshot));
     },
     function (error) {
-      console.warn("Firestore real-time listener error:", error);
       if (typeof onError === "function") {
         onError(error);
       }
@@ -209,33 +177,24 @@ function subscribeComplaints(onUpdate, onError) {
   );
 }
 
-// Reset demo data in Firestore and localStorage back to the original sample complaints
+// Reset Firestore demo data back to the original sample complaints
 async function resetDemoData() {
-  const freshData = cloneSampleData();
-  saveLocalComplaints(freshData);
-
-  try {
-    const existing = await getDocs(collection(db, COMPLAINTS_COLLECTION));
-    const batch = writeBatch(db);
-    existing.forEach(function (docSnap) {
-      batch.delete(docSnap.ref);
-    });
-    freshData.forEach(function (item) {
-      batch.set(doc(db, COMPLAINTS_COLLECTION, item.id), item);
-    });
-    await batch.commit();
-  } catch (error) {
-    console.warn("Firestore reset failed, reset localStorage only:", error);
-  }
-
-  return freshData;
+  const existing = await getDocs(collection(db, COMPLAINTS_COLLECTION));
+  const batch = writeBatch(db);
+  existing.forEach(function (docSnap) {
+    batch.delete(docSnap.ref);
+  });
+  await batch.commit();
+  await seedFirestoreSampleData();
+  return getComplaints();
 }
 
-// Generate a readable ID like HS-1007
-function generateComplaintId(complaints) {
+// Generate a readable complaintCode like HS-1007
+function generateComplaintCode(complaints) {
   let maxNumber = 1000;
   complaints.forEach(function (item) {
-    const match = String(item.id || "").match(/HS-(\d+)/);
+    const code = item.complaintCode || item.id || "";
+    const match = String(code).match(/HS-(\d+)/);
     if (match) {
       const num = parseInt(match[1], 10);
       if (num > maxNumber) {
@@ -246,10 +205,20 @@ function generateComplaintId(complaints) {
   return "HS-" + (maxNumber + 1);
 }
 
-// Format current date & time nicely (e.g., "14 Dec 2026, 12:05 PM")
-function formatCurrentTimestamp() {
-  const now = new Date();
-  return now.toLocaleString("en-IN", {
+// Format a Firestore Timestamp (or Date/ms/string) nicely
+function formatTimestamp(value) {
+  if (!value) return "Just now";
+  let date = null;
+  if (typeof value.toDate === "function") {
+    date = value.toDate();
+  } else if (value instanceof Date) {
+    date = value;
+  } else if (typeof value === "number") {
+    date = new Date(value);
+  } else {
+    return String(value);
+  }
+  return date.toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -259,61 +228,49 @@ function formatCurrentTimestamp() {
   });
 }
 
-// Add a new complaint to Firestore and localStorage cache
+// Add a new complaint to Firestore
 async function addComplaint(formData) {
-  const complaints = await getComplaints();
-  const newId = generateComplaintId(complaints);
-  const newComplaint = {
-    id: newId,
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("You must be signed in to submit a complaint.");
+  }
+
+  const existing = await getDocs(collection(db, COMPLAINTS_COLLECTION));
+  const existingItems = mapSnapshotDocs(existing);
+  const complaintCode = generateComplaintCode(existingItems);
+
+  const payload = {
     title: formData.title.trim(),
     category: formData.category,
     building: formData.building,
     roomNumber: formData.roomNumber.trim(),
     description: formData.description.trim(),
     status: "Pending",
-    createdAt: formatCurrentTimestamp(),
-    createdAtMs: Date.now()
+    complaintCode: complaintCode,
+    createdBy: currentUser.uid,
+    createdByEmail: currentUser.email || "",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
   };
 
-  try {
-    await setDoc(doc(db, COMPLAINTS_COLLECTION, newId), newComplaint);
-  } catch (error) {
-    console.warn("Firestore write failed, saving to localStorage only:", error);
-  }
-
-  complaints.unshift(newComplaint);
-  saveLocalComplaints(complaints);
-  return newComplaint;
+  const docRef = await addDoc(collection(db, COMPLAINTS_COLLECTION), payload);
+  return Object.assign({}, payload, { id: docRef.id });
 }
 
-// Update the status of a complaint by its ID in Firestore and localStorage cache
-async function updateComplaintStatus(id, newStatus) {
+// Update the status of a complaint in Firestore by document ID
+async function updateComplaintStatus(docId, newStatus) {
   const allowed = ["Pending", "In Progress", "Resolved"];
   if (allowed.indexOf(newStatus) === -1) {
-    return null;
+    throw new Error("Invalid status: " + newStatus);
   }
 
-  try {
-    await updateDoc(doc(db, COMPLAINTS_COLLECTION, id), {
-      status: newStatus
-    });
-  } catch (error) {
-    console.warn("Firestore update failed, updating localStorage only:", error);
-  }
-
-  const complaints = getLocalComplaints();
-  let updatedItem = null;
-
-  const updatedList = complaints.map(function (item) {
-    if (item.id === id) {
-      updatedItem = Object.assign({}, item, { status: newStatus });
-      return updatedItem;
-    }
-    return item;
+  const ref = doc(db, COMPLAINTS_COLLECTION, docId);
+  await updateDoc(ref, {
+    status: newStatus,
+    updatedAt: serverTimestamp()
   });
 
-  saveLocalComplaints(updatedList);
-  return updatedItem || { id: id, status: newStatus };
+  return { id: docId, status: newStatus };
 }
 
 // Count total, pending, in-progress, and resolved complaints
@@ -437,6 +394,7 @@ export const HostelSaviour = {
   addComplaint: addComplaint,
   updateComplaintStatus: updateComplaintStatus,
   resetDemoData: resetDemoData,
+  formatTimestamp: formatTimestamp,
   getStats: getStats,
   getStatusClass: getStatusClass,
   escapeHTML: escapeHTML,

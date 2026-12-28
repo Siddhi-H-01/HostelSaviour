@@ -74,11 +74,55 @@
           <p>Review incoming resident requests, filter by hostel block or category, and update repair status.</p>
         </div>
         <div class="header-actions">
-          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
+          <div id="userSessionBar" class="user-session-bar" hidden>
+            <span id="userEmailLabel" class="user-email-pill"></span>
+            <span id="userRoleBadge" class="role-badge">Warden</span>
+            <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
+          </div>
+          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm" hidden>
             Reset Demo Data
           </button>
         </div>
       </section>
+
+      <!-- Auth Gate -->
+      <section id="wardenAuthGate" class="auth-gate" aria-label="Warden authentication">
+        <div id="authLoadingState" class="loading-state" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <h3>Checking session...</h3>
+          <p>Verifying warden credentials.</p>
+        </div>
+
+        <div id="wardenAuthCard" class="card auth-card" hidden>
+          <h2>Warden Sign In</h2>
+          <p class="auth-subtitle">Sign in with your authorized hostel warden account to manage and resolve complaints.</p>
+
+          <div id="authErrorBox" class="auth-error" role="alert" hidden></div>
+
+          <form id="wardenAuthForm">
+            <div class="form-group">
+              <label for="authEmail">Warden Email</label>
+              <input type="email" id="authEmail" class="form-control" placeholder="e.g., warden@campus.edu" required autocomplete="email" />
+            </div>
+            <div class="form-group">
+              <label for="authPassword">Password</label>
+              <input type="password" id="authPassword" class="form-control" placeholder="Enter your password" minlength="6" required autocomplete="current-password" />
+            </div>
+            <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width: 100%;">Sign In as Warden</button>
+          </form>
+        </div>
+
+        <div id="wardenRoleBlocked" class="error-state" role="alert" hidden>
+          <h3>Warden Access Required</h3>
+          <p>This account does not have warden permissions. Students can submit and track complaints on the Student Dashboard.</p>
+          <div style="display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap;">
+            <a href="student.html" class="btn btn-primary btn-sm">Go to Student Dashboard</a>
+            <button type="button" id="blockedLogoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="wardenWorkspace" hidden>
 
       <!-- Summary Stats -->
       <section class="stats-grid" aria-label="Warden overview metrics">
@@ -165,6 +209,7 @@
           <!-- Rendered dynamically by js/warden.js -->
         </div>
       </section>
+      </div>
     </div>
   </main>
 

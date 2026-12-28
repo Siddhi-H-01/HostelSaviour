@@ -314,12 +314,46 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p><strong>HostelSaviour</strong> — Campus Hostel Maintenance Portal</p>
-      <p>Synced with Firebase Firestore &amp; <code>localStorage</code> fallback</p>
+      <p>Real-time sync powered by Firebase Firestore</p>
     </div>
   </footer>
 
   <script type="module">
     import { HostelSaviour } from "./js/data.js";
+    import { subscribeAuthState } from "./js/auth.js";
+
+    function renderHomeLoading(listEl, message) {
+      listEl.innerHTML =
+        '<div class="loading-state compact" role="status" aria-live="polite">' +
+          '<div class="spinner" aria-hidden="true"></div>' +
+          "<p>" + HostelSaviour.escapeHTML(message || "Loading live campus requests...") + "</p>" +
+        "</div>";
+    }
+
+    function renderHomeSignedOut(listEl) {
+      document.getElementById("homePendingCount").textContent = "—";
+      document.getElementById("homeProgressCount").textContent = "—";
+      document.getElementById("homeResolvedCount").textContent = "—";
+      listEl.innerHTML =
+        '<div class="empty-state" style="padding: 20px 16px;">' +
+          "<h3>Sign in to view live requests</h3>" +
+          "<p>Complaints are protected by Firebase Authentication. Open a dashboard to sign in.</p>" +
+        "</div>";
+    }
+
+    function renderHomeError(listEl, onRetry) {
+      listEl.innerHTML =
+        '<div class="error-state compact" role="alert">' +
+          "<h3>Could not load live tracker</h3>" +
+          "<p>Check your connection or Firestore rules.</p>" +
+          '<button type="button" id="retryHomeBtn" class="btn btn-secondary btn-sm" style="margin-top: 10px;">Retry</button>' +
+        "</div>";
+
+      const retryBtn = document.getElementById("retryHomeBtn");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", onRetry);
+      }
+    }
 
     function renderHomePreview(complaints) {
       const stats = HostelSaviour.getStats(complaints);
@@ -330,6 +364,14 @@
 
       const listEl = document.getElementById("homeRecentList");
       const recentThree = complaints.slice(0, 3);
+
+      if (recentThree.length === 0) {
+        listEl.innerHTML =
+          '<div class="empty-state" style="padding: 20px;">' +
+            "<p>No complaints logged yet.</p>" +
+          "</div>";
+        return;
+      }
 
       listEl.innerHTML = recentThree
         .map(function (item) {
@@ -349,15 +391,42 @@
         .join("");
     }
 
-    async function initHomePage() {
+    function initHomePage() {
       HostelSaviour.initTheme();
       HostelSaviour.initNavbar();
 
-      const complaints = await HostelSaviour.getComplaints();
-      renderHomePreview(complaints);
+      const listEl = document.getElementById("homeRecentList");
+      let unsubscribeComplaints = null;
 
-      HostelSaviour.subscribeComplaints(function (liveComplaints) {
-        renderHomePreview(liveComplaints);
+      function stopTracker() {
+        if (typeof unsubscribeComplaints === "function") {
+          unsubscribeComplaints();
+          unsubscribeComplaints = null;
+        }
+      }
+
+      function startTracker() {
+        stopTracker();
+        renderHomeLoading(listEl, "Loading live campus requests...");
+        unsubscribeComplaints = HostelSaviour.subscribeComplaints(
+          function (liveComplaints) {
+            renderHomePreview(liveComplaints);
+          },
+          function (error) {
+            console.error("Home tracker Firestore error:", error);
+            renderHomeError(listEl, startTracker);
+          }
+        );
+      }
+
+      renderHomeLoading(listEl, "Checking authentication...");
+      subscribeAuthState(function (authState) {
+        if (authState.user && (authState.role === "student" || authState.role === "warden")) {
+          startTracker();
+        } else {
+          stopTracker();
+          renderHomeSignedOut(listEl);
+        }
       });
     }
 

@@ -74,11 +74,57 @@
           <p>Need something fixed in your room or floor? Log a request below and follow its progress.</p>
         </div>
         <div class="header-actions">
-          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">
+          <div id="userSessionBar" class="user-session-bar" hidden>
+            <span id="userEmailLabel" class="user-email-pill"></span>
+            <span id="userRoleBadge" class="role-badge">Student</span>
+            <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
+          </div>
+          <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm" hidden>
             Reset Demo Data
           </button>
         </div>
       </section>
+
+      <!-- Auth Gate -->
+      <section id="studentAuthGate" class="auth-gate" aria-label="Student authentication">
+        <div id="authLoadingState" class="loading-state" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <h3>Checking session...</h3>
+          <p>Verifying your Firebase Authentication status.</p>
+        </div>
+
+        <div id="studentAuthCard" class="card auth-card" hidden>
+          <h2 id="studentAuthTitle">Student Sign In</h2>
+          <p id="studentAuthSubtitle" class="auth-subtitle">Sign in or create a student account to submit and track hostel complaints.</p>
+
+          <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+            <button type="button" id="tabSignIn" class="auth-tab active" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" id="tabSignUp" class="auth-tab" role="tab" aria-selected="false">Create Account</button>
+          </div>
+
+          <div id="authErrorBox" class="auth-error" role="alert" hidden></div>
+
+          <form id="studentAuthForm">
+            <div class="form-group">
+              <label for="authEmail">Campus Email</label>
+              <input type="email" id="authEmail" class="form-control" placeholder="e.g., student@campus.edu" required autocomplete="email" />
+            </div>
+            <div class="form-group">
+              <label for="authPassword">Password</label>
+              <input type="password" id="authPassword" class="form-control" placeholder="Minimum 6 characters" minlength="6" required autocomplete="current-password" />
+            </div>
+            <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width: 100%;">Sign In</button>
+          </form>
+        </div>
+
+        <div id="authRoleBlocked" class="error-state" role="alert" hidden>
+          <h3>Account Role Missing</h3>
+          <p>Your account does not have an assigned student or warden profile in Firestore.</p>
+          <button type="button" id="blockedLogoutBtn" class="btn btn-secondary btn-sm" style="margin-top: 14px;">Sign Out</button>
+        </div>
+      </section>
+
+      <div id="studentWorkspace" hidden>
 
       <!-- Summary Stats -->
       <section class="stats-grid" aria-label="Complaint summary">
@@ -224,6 +270,7 @@
             <!-- Rendered dynamically by js/student.js -->
           </div>
         </section>
+      </div>
       </div>
     </div>
   </main>
