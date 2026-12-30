@@ -6,42 +6,48 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     function userRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
     function isWarden() {
-      return isSignedIn() && userRole() == "warden";
+      return isSignedIn() && userDocExists() && userRole() == "warden";
     }
 
     function isStudent() {
-      return isSignedIn() && userRole() == "student";
+      return isSignedIn() && userDocExists() && userRole() == "student";
     }
 
-    // User role profiles:
-    // - Users can read only their own profile.
-    // - Users can self-register ONLY with role == "student" (prevents self-promotion to warden).
-    // - Client updates/deletes to role profiles are forbidden.
+    // User role profiles
     match /users/{userId} {
       allow read: if isSignedIn() && request.auth.uid == userId;
+
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.role == "student"
         && request.resource.data.email is string;
+
       allow update, delete: if false;
     }
 
-    // Complaints collection:
-    // - Only authenticated students or wardens can read complaints.
-    // - Authenticated students or wardens can create a complaint starting as "Pending".
-    // - Students CANNOT update or delete existing complaints.
-    // - Only authenticated wardens can update status + updatedAt, or delete complaints.
+    // Complaints collection
+    // - Students can read ONLY complaints where createdBy == request.auth.uid.
+    // - Wardens can read ALL complaints.
+    // - Students can create complaints starting as "Pending" with createdBy == request.auth.uid.
+    // - Only wardens can update status + updatedAt, or delete/reset complaints.
     match /complaints/{complaintId} {
-      allow read: if isStudent() || isWarden();
+      allow read: if isWarden()
+        || (isStudent() && resource.data.createdBy == request.auth.uid);
 
-      allow create: if (isStudent() || isWarden())
+      allow create: if (
+          (isStudent() && request.resource.data.createdBy == request.auth.uid)
+          || isWarden()
+        )
         && request.resource.data.status == "Pending"
-        && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.category is string

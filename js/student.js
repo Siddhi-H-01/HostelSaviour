@@ -54,6 +54,7 @@ function initStudentDashboard() {
   const resetDemoBtn = document.getElementById("resetDemoBtn");
 
   let authMode = "signin";
+  let currentAuth = { role: null, uid: null };
   let cachedComplaints = [];
   let isLoading = true;
   let loadError = null;
@@ -280,11 +281,17 @@ function initStudentDashboard() {
       function (error) {
         console.error("Firestore subscription failed:", error);
         isLoading = false;
-        loadError =
-          "Could not connect to Firestore. Please check your internet connection or Firestore security rules.";
+        if (error && error.code === "failed-precondition") {
+          loadError =
+            "Firestore composite index required for student queries (createdBy + createdAt). Check the browser console link to create it.";
+        } else {
+          loadError =
+            "Could not connect to Firestore. Please check your internet connection or Firestore security rules.";
+        }
         renderErrorState(loadError);
         HostelSaviour.showToast("Failed to sync complaints from Firestore.");
-      }
+      },
+      { role: currentAuth.role, uid: currentAuth.uid }
     );
   }
 
@@ -370,6 +377,7 @@ function initStudentDashboard() {
 
     if (!authState.user) {
       stopRealtimeListener();
+      currentAuth = { role: null, uid: null };
       cachedComplaints = [];
       studentWorkspace.hidden = true;
       userSessionBar.hidden = true;
@@ -384,6 +392,7 @@ function initStudentDashboard() {
     userSessionBar.hidden = false;
 
     if (authState.role === "student" || authState.role === "warden") {
+      currentAuth = { role: authState.role, uid: authState.user.uid };
       userRoleBadge.textContent = authState.role === "warden" ? "Warden" : "Student";
       resetDemoBtn.hidden = authState.role !== "warden";
       authGate.hidden = true;
@@ -393,6 +402,7 @@ function initStudentDashboard() {
       startRealtimeListener();
     } else {
       stopRealtimeListener();
+      currentAuth = { role: null, uid: null };
       studentWorkspace.hidden = true;
       resetDemoBtn.hidden = true;
       authGate.hidden = false;

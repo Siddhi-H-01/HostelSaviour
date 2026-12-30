@@ -405,7 +405,7 @@
         }
       }
 
-      function startTracker() {
+      function startTracker(authState) {
         stopTracker();
         renderHomeLoading(listEl, "Loading live campus requests...");
         unsubscribeComplaints = HostelSaviour.subscribeComplaints(
@@ -414,15 +414,18 @@
           },
           function (error) {
             console.error("Home tracker Firestore error:", error);
-            renderHomeError(listEl, startTracker);
-          }
+            renderHomeError(listEl, function () {
+              startTracker(authState);
+            });
+          },
+          { role: authState.role, uid: authState.user.uid }
         );
       }
 
       renderHomeLoading(listEl, "Checking authentication...");
       subscribeAuthState(function (authState) {
         if (authState.user && (authState.role === "student" || authState.role === "warden")) {
-          startTracker();
+          startTracker(authState);
         } else {
           stopTracker();
           renderHomeSignedOut(listEl);

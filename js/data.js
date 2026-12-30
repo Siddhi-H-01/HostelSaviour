@@ -16,6 +16,7 @@ import {
   serverTimestamp,
   Timestamp,
   updateDoc,
+  where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -128,45 +129,55 @@ async function seedFirestoreSampleData() {
   await batch.commit();
 }
 
-// Fetch all complaints from Firestore ordered by newest first
-async function getComplaints() {
-  const q = query(
-    collection(db, COMPLAINTS_COLLECTION),
-    orderBy("createdAt", "desc")
-  );
-  const snapshot = await getDocs(q);
+// Build a role-scoped Firestore query:
+// - Wardens read all complaints ordered by newest first.
+// - Students read only their own complaints (createdBy == uid) ordered by newest first.
+function buildComplaintsQuery(options) {
+  const role = options && options.role;
+  const uid =
+    (options && options.uid) ||
+    (auth.currentUser ? auth.currentUser.uid : null);
 
-  if (snapshot.empty) {
-    await seedFirestoreSampleData();
-    const seededSnapshot = await getDocs(q);
-    return mapSnapshotDocs(seededSnapshot);
+  if (role === "warden") {
+    return query(
+      collection(db, COMPLAINTS_COLLECTION),
+      orderBy("createdAt", "desc")
+    );
   }
 
+  if (!uid) {
+    throw new Error("User must be signed in to query complaints.");
+  }
+
+  return query(
+    collection(db, COMPLAINTS_COLLECTION),
+    where("createdBy", "==", uid),
+    orderBy("createdAt", "desc")
+  );
+}
+
+// Fetch complaints from Firestore scoped to the caller's role
+async function getComplaints(options) {
+  const q = buildComplaintsQuery(options);
+  const snapshot = await getDocs(q);
   return mapSnapshotDocs(snapshot);
 }
 
 // Subscribe to real-time complaint updates from Firestore via onSnapshot
-function subscribeComplaints(onUpdate, onError) {
-  const q = query(
-    collection(db, COMPLAINTS_COLLECTION),
-    orderBy("createdAt", "desc")
-  );
-
-  let seeding = false;
+function subscribeComplaints(onUpdate, onError, options) {
+  let q;
+  try {
+    q = buildComplaintsQuery(options);
+  } catch (error) {
+    if (typeof onError === "function") {
+      onError(error);
+    }
+    return function () {};
+  }
 
   return onSnapshot(
     q,
     function (snapshot) {
-      if (snapshot.empty && !seeding) {
-        seeding = true;
-        seedFirestoreSampleData().catch(function (err) {
-          seeding = false;
-          if (typeof onError === "function") {
-            onError(err);
-          }
-        });
-        return;
-      }
       onUpdate(mapSnapshotDocs(snapshot));
     },
     function (error) {
@@ -177,7 +188,7 @@ function subscribeComplaints(onUpdate, onError) {
   );
 }
 
-// Reset Firestore demo data back to the original sample complaints
+// Reset Firestore demo data back to the original sample complaints (warden-only)
 async function resetDemoData() {
   const existing = await getDocs(collection(db, COMPLAINTS_COLLECTION));
   const batch = writeBatch(db);
@@ -186,23 +197,14 @@ async function resetDemoData() {
   });
   await batch.commit();
   await seedFirestoreSampleData();
-  return getComplaints();
+  return getComplaints({ role: "warden" });
 }
 
-// Generate a readable complaintCode like HS-1007
-function generateComplaintCode(complaints) {
-  let maxNumber = 1000;
-  complaints.forEach(function (item) {
-    const code = item.complaintCode || item.id || "";
-    const match = String(code).match(/HS-(\d+)/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      if (num > maxNumber) {
-        maxNumber = num;
-      }
-    }
-  });
-  return "HS-" + (maxNumber + 1);
+// Generate a unique, readable complaintCode (e.g., HS-8K4M29) without scanning all docs
+function generateComplaintCode() {
+  const timePart = Date.now().toString(36).toUpperCase().slice(-4);
+  const randomPart = Math.floor(10 + Math.random() * 90);
+  return "HS-" + timePart + randomPart;
 }
 
 // Format a Firestore Timestamp (or Date/ms/string) nicely
@@ -228,16 +230,14 @@ function formatTimestamp(value) {
   });
 }
 
-// Add a new complaint to Firestore
+// Add a new complaint to Firestore without reading other users' documents
 async function addComplaint(formData) {
   const currentUser = auth.currentUser;
   if (!currentUser) {
     throw new Error("You must be signed in to submit a complaint.");
   }
 
-  const existing = await getDocs(collection(db, COMPLAINTS_COLLECTION));
-  const existingItems = mapSnapshotDocs(existing);
-  const complaintCode = generateComplaintCode(existingItems);
+  const complaintCode = generateComplaintCode();
 
   const payload = {
     title: formData.title.trim(),

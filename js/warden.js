@@ -45,6 +45,7 @@ function initWardenDashboard() {
   const listEl = document.getElementById("wardenComplaintList");
   const visibleCountEl = document.getElementById("visibleCount");
 
+  let currentWardenUid = null;
   let cachedComplaints = [];
   let isLoading = true;
   let loadError = null;
@@ -265,7 +266,8 @@ function initWardenDashboard() {
           "Could not connect to Firestore. Please check your internet connection or Firestore security rules.";
         renderErrorState(loadError);
         HostelSaviour.showToast("Failed to sync complaints from Firestore.");
-      }
+      },
+      { role: "warden", uid: currentWardenUid }
     );
   }
 
@@ -342,6 +344,7 @@ function initWardenDashboard() {
 
     if (!authState.user) {
       stopRealtimeListener();
+      currentWardenUid = null;
       cachedComplaints = [];
       wardenWorkspace.hidden = true;
       userSessionBar.hidden = true;
@@ -356,6 +359,7 @@ function initWardenDashboard() {
     userSessionBar.hidden = false;
 
     if (authState.role === "warden") {
+      currentWardenUid = authState.user.uid;
       userRoleBadge.textContent = "Warden";
       resetDemoBtn.hidden = false;
       authGate.hidden = true;
@@ -365,6 +369,7 @@ function initWardenDashboard() {
       startRealtimeListener();
     } else {
       stopRealtimeListener();
+      currentWardenUid = null;
       userRoleBadge.textContent = authState.role === "student" ? "Student" : "No Role";
       wardenWorkspace.hidden = true;
       resetDemoBtn.hidden = true;
