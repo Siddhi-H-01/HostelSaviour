@@ -130,7 +130,8 @@ async function seedFirestoreSampleData() {
 }
 
 // Build a role-scoped Firestore query:
-// - Wardens read all complaints ordered by newest first.
+// - Wardens and Admins read all complaints ordered by newest first.
+// - Maintenance Staff read only complaints assigned to them (assignedTo == uid).
 // - Students read only their own complaints (createdBy == uid) ordered by newest first.
 function buildComplaintsQuery(options) {
   const role = options && options.role;
@@ -138,7 +139,7 @@ function buildComplaintsQuery(options) {
     (options && options.uid) ||
     (auth.currentUser ? auth.currentUser.uid : null);
 
-  if (role === "warden") {
+  if (role === "warden" || role === "admin") {
     return query(
       collection(db, COMPLAINTS_COLLECTION),
       orderBy("createdAt", "desc")
@@ -147,6 +148,14 @@ function buildComplaintsQuery(options) {
 
   if (!uid) {
     throw new Error("User must be signed in to query complaints.");
+  }
+
+  if (role === "staff") {
+    return query(
+      collection(db, COMPLAINTS_COLLECTION),
+      where("assignedTo", "==", uid),
+      orderBy("createdAt", "desc")
+    );
   }
 
   return query(

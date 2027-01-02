@@ -20,6 +20,22 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const USERS_COLLECTION = "users";
+export const VALID_ROLES = ["student", "warden", "staff", "admin"];
+
+export function formatRoleLabel(role) {
+  switch (role) {
+    case "warden":
+      return "Warden";
+    case "staff":
+      return "Maintenance Staff";
+    case "admin":
+      return "Admin";
+    case "student":
+      return "Student";
+    default:
+      return "No Role";
+  }
+}
 
 export async function getUserRole(uid) {
   if (!uid) return null;
@@ -29,7 +45,7 @@ export async function getUserRole(uid) {
     return null;
   }
   const role = snapshot.data().role;
-  if (role === "warden" || role === "student") {
+  if (VALID_ROLES.indexOf(role) !== -1) {
     return role;
   }
   return null;

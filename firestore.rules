@@ -14,15 +14,23 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
-    function isWarden() {
-      return isSignedIn() && userDocExists() && userRole() == "warden";
-    }
-
     function isStudent() {
       return isSignedIn() && userDocExists() && userRole() == "student";
     }
 
-    // User role profiles
+    function isWarden() {
+      return isSignedIn() && userDocExists() && userRole() == "warden";
+    }
+
+    function isStaff() {
+      return isSignedIn() && userDocExists() && userRole() == "staff";
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userDocExists() && userRole() == "admin";
+    }
+
+    // User role profiles (unchanged from existing rules)
     match /users/{userId} {
       allow read: if isSignedIn() && request.auth.uid == userId;
 
@@ -35,14 +43,13 @@ service cloud.firestore {
     }
 
     // Complaints collection
-    // - Students can read ONLY complaints where createdBy == request.auth.uid.
-    // - Wardens can read ALL complaints.
-    // - Students can create complaints starting as "Pending" with createdBy == request.auth.uid.
-    // - Only wardens can update status + updatedAt, or delete/reset complaints.
     match /complaints/{complaintId} {
       allow read: if isWarden()
-        || (isStudent() && resource.data.createdBy == request.auth.uid);
+        || isAdmin()
+        || (isStudent() && resource.data.createdBy == request.auth.uid)
+        || (isStaff() && resource.data.assignedTo == request.auth.uid);
 
+      // Only students (for themselves) and wardens can create
       allow create: if (
           (isStudent() && request.resource.data.createdBy == request.auth.uid)
           || isWarden()
@@ -56,10 +63,12 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.complaintCode is string;
 
+      // Only wardens can update status + updatedAt
       allow update: if isWarden()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"])
         && request.resource.data.status in ["Pending", "In Progress", "Resolved"];
 
+      // Only wardens can delete / reset demo data
       allow delete: if isWarden();
     }
   }
